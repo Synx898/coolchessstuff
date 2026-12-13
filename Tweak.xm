@@ -2090,26 +2090,28 @@ static void tryAutoPlay(NSString *bestmove, NSString *altMove, NSString *fenSnap
 
     __block int retries = 0;
     __block void (^attempt)(void) = nil;
-    __weak void (^weakAttempt)(void) = nil;
     attempt = ^{
-        if (!gAutoPlay || !gEnabled) return;
-        if (![fenSnap isEqualToString:gLastFen]) return;
-        if ([fenSnap isEqualToString:gLastAutoPlayed]) return;
-        if (gMyColor < 0 || snapSide != gMyColor) return;
+        if (!gAutoPlay || !gEnabled || ![fenSnap isEqualToString:gLastFen] ||
+            [fenSnap isEqualToString:gLastAutoPlayed] || gMyColor < 0 || snapSide != gMyColor) {
+            attempt = nil;
+            return;
+        }
         if (playMoveOnBoard(chosen, fenSnap, preferredBoard)) {
             gLastAutoPlayed = [fenSnap copy];
+            attempt = nil;
             return;
         }
         retries++;
-        if (retries < 15) {
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.12 * NSEC_PER_SEC)),
-                           dispatch_get_main_queue(), weakAttempt);
+        if (retries < 20) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.10 * NSEC_PER_SEC)),
+                           dispatch_get_main_queue(), attempt);
+        } else {
+            attempt = nil;
         }
     };
-    weakAttempt = attempt;
 
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), weakAttempt);
+                   dispatch_get_main_queue(), attempt);
 }
 
 static void applyEngineResult(NSString *bestmove, NSArray *extraMoves, BOOL isMate, int mateIn,
