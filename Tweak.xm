@@ -2074,8 +2074,16 @@ static void tryAutoPlay(NSString *bestmove, NSString *altMove, NSString *fenSnap
     double delay = gAutoPlayDelay;
     if (gAutoPlayJitterEnabled && gAutoPlayJitterRange > 0.0) {
         double r = gAutoPlayJitterRange;
-        double jit = ((double)arc4random_uniform(2001) / 1000.0 - 1.0) * r;
+        // Triangular distribution (average of two uniforms) looks more human than flat uniform
+        double u1 = (double)arc4random_uniform(2001) / 1000.0 - 1.0;
+        double u2 = (double)arc4random_uniform(2001) / 1000.0 - 1.0;
+        double jit = ((u1 + u2) * 0.5) * r;
         delay += jit;
+        // Occasional longer "human think" (~15% of moves)
+        if (arc4random_uniform(100) < 15) {
+            delay += 0.6 + ((double)arc4random_uniform(1201) / 1000.0);
+        }
+        if (delay < 0.30) delay = 0.30;
     }
     if (delay < 0.0) delay = 0.0;
     if (delay > 6.0) delay = 6.0;
